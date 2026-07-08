@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Проверяемые и непроверяемые безударные гласные</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Trebuchet MS', 'Arial', sans-serif;
+    background: url('assets/background.png') no-repeat center center fixed;
+    background-size: cover;
+    min-height: 100vh;
+    color: #2d3142;
+    overflow-x: hidden;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 2em;
+    color: #fff;
+    margin-bottom: 6px;
+    text-shadow: 2px 2px 6px rgba(0,0,0,0.5);
+    z-index: 10;
+  }
+
+  .subtitle {
+    text-align: center;
+    font-size: 1em;
+    color: #f0f0f0;
+    margin-bottom: 14px;
+    text-shadow: 1px 1px 4px rgba(0,0,0,0.5);
+    z-index: 10;
+  }
+
+  .instruction {
+    background: rgba(255,255,255,0.92);
+    border: 2px dashed #e0a030;
+    border-radius: 14px;
+    padding: 12px 18px;
+    margin-bottom: 14px;
+    text-align: center;
+    font-size: 1.05em;
+    color: #3a2a10;
+    z-index: 10;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+  }
+
+  .score-panel {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255,255,255,0.92);
+    border-radius: 14px;
+    padding: 12px 22px;
+    margin-bottom: 14px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+    flex-wrap: wrap;
+    gap: 12px;
+    z-index: 10;
+  }
+
+  .score { font-size: 1.2em; font-weight: bold; color: #3a2a10; }
+  .score .val { color: #4caf50; font-size: 1.15em; }
+  .errors-count { color: #e53935; font-weight: bold; }
+
+  .buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+
+  button {
+    font-family: inherit; font-size: 1.05em;
+    padding: 10px 22px; border: none; border-radius: 10px;
+    cursor: pointer; font-weight: bold;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.18);
+  }
+  button:hover { transform: translateY(-2px); box-shadow: 0 5px 0 rgba(0,0,0,0.18); }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.18); }
+  .btn-reset { background: #f5878f; color: #fff; }
+
+  /* ===== ИГРОВОЕ ПОЛЕ ===== */
+  .game-field {
+    flex: 1;
+    position: relative;
+    min-height: 520px;
+    z-index: 10;
+  }
+
+  /* --- Область монеток --- */
+  .cards-area {
+    position: absolute;
+    top: 10px; left: 10%; right: 10%; bottom: 240px;
+    border-radius: 20px;
+    z-index: 10;
+  }
+
+  /* --- Монетка --- */
+  .card {
+    position: absolute;
+    width: 150px; height: 110px;
+    background: url('assets/item.png') center / contain no-repeat;
+    display: flex; align-items: center; justify-content: center;
+    cursor: grab; user-select: none;
+    transition: transform 0.18s, box-shadow 0.18s, opacity 0.4s;
+    z-index: 20;
+    /* текст внутри монетки */
+    font-size: 1.15em; font-weight: bold; color: #4a2800;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.45);
+    padding-top: 6px;
+  }
+  .card:hover {
+    transform: scale(1.12) !important;
+    z-index: 30;
+    filter: brightness(1.1);
+  }
+  .card.selected {
+    filter: brightness(1.2) drop-shadow(0 0 8px #ffd700);
+    transform: scale(1.15) !important;
+    z-index: 100;
+  }
+  .card.dragging { opacity: 0.55; cursor: grabbing; z-index: 1000; }
+
+  /* исчезновение */
+  .card.vanish {
+    animation: vanish 0.5s forwards;
+    pointer-events: none;
+  }
+  @keyframes vanish {
+    0%   { transform: scale(1); opacity: 1; }
+    50%  { transform: scale(1.3); opacity: .7; }
+    100% { transform: scale(0); opacity: 0; }
+  }
+
+  /* выброс обратно */
+  .card.rejected {
+    animation: reject 0.55s ease;
+    pointer-events: none;
+  }
+  @keyframes reject {
+    0%   { transform: scale(1); filter: brightness(1); }
+    20%  { transform: scale(0.85) rotate(-8deg); filter: brightness(0.7) sepia(1) hue-rotate(-30deg) saturate(4); }
+    50%  { transform: scale(1.1) rotate(5deg) translateY(-30px); filter: brightness(1.3); }
+    100% { transform: scale(1) rotate(0); filter: brightness(1); }
+  }
+
+  /* ===== КОРЗИНЫ ===== */
+  .baskets-row {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 230px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 0 30px;
+    pointer-events: none;
+    z-index: 15;
+  }
+
+  .basket {
+    position: relative;
+    width: 310px; height: 220px;
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    background-size: contain;
+    pointer-events: auto;
+    transition: transform 0.2s, filter 0.2s;
+    cursor: pointer;
+  }
+  .basket:hover, .basket.drag-over {
+    transform: scale(1.06);
+    filter: brightness(1.12);
+  }
+  .basket-left  { background-image: url('assets/basket-left.png'); }
+  .basket-right { background-image: url('assets/basket-right.png'); }
+
+  .basket-label {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    text-align: center; font-weight: bold; font-size: 1.05em;
+    color: #fff; text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+    background: rgba(0,0,0,0.35); padding: 6px 14px; border-radius: 8px;
+    white-space: nowrap; pointer-events: none;
+  }
+
+  /* ===== ФИНАЛЬНЫЙ ЭКРАН ===== */
+  .overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 500;
+    align-items: center; justify-content: center;
+  }
+  .overlay.show { display: flex; animation: fadeIn 0.4s; }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .result-box {
+    background: #fffdf5;
+    border-radius: 20px;
+    padding: 30px 36px;
+    max-width: 650px; width: 92%;
+    max-height: 88vh;
+    overflow-y: auto;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.35);
+    text-align: center;
+    animation: popIn 0.45s;
+  }
+  @keyframes popIn {
+    from { transform: scale(0.8) translateY(40px); opacity: 0; }
+    to   { transform: scale(1) translateY(0); opacity: 1; }
+  }
+
+  .result-box .emoji { font-size: 3.2em; margin: 10px 0; }
+  .result-box h2 { font-size: 1.7em; color: #3a2a10; margin-bottom: 10px; }
+  .result-box p  { font-size: 1.1em; color: #555; margin-bottom: 8px; }
+
+  .stats-table {
+    width: 100%; border-collapse: collapse; margin: 18px 0 10px;
+    text-align: left; font-size: 0.98em;
+  }
+  .stats-table th {
+    background: #f0e6d0; padding: 10px 12px; border-bottom: 2px solid #d4c4a0;
+  }
+  .stats-table td {
+    padding: 9px 12px; border-bottom: 1px solid #e8dcc8;
+  }
+  .stats-table tr.err td { background: #fff0f0; }
+  .stats-table .badge {
+    display: inline-block; padding: 2px 10px; border-radius: 6px;
+    font-size: 0.85em; font-weight: bold; color: #fff;
+  }
+  .badge-ok   { background: #4caf50; }
+  .badge-fail { background: #e53935; }
+
+  .explanation {
+    background: #fff9e6; border-left: 5px solid #e0a030;
+    padding: 14px 18px; margin-top: 18px; text-align: left;
+    border-radius: 8px; font-size: 0.97em;
+  }
+  .explanation strong { color: #c17800; }
+
+  .btn-play-again {
+    background: #4caf50; color: #fff; margin-top: 16px;
+    font-size: 1.15em; padding: 12px 32px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🪙 Собери монетки знаний!</h1>
+  <p class="subtitle">Русский язык · 3 класс</p>
+
+  <div class="instruction">
+    📌 Перетащи монетку со словом в нужную корзину.
+    <strong style="color:#4caf50">Левая</strong>&nbsp;— проверяемые гласные.
+    <strong style="color:#2196f3">Правая</strong>&nbsp;— непроверяемые (словарные).<br>
+    ✅ Верная монетка исчезнет. ❌ Неверная — вернётся обратно.
+  </div>
+
+  <div class="score-panel">
+    <div class="score">
+      ✅ Верно: <span class="val" id="scoreVal">0</span> / <span id="totalVal">15</span>
+      &nbsp;&nbsp;
+      ❌ Ошибки: <span class="errors-count" id="errorsVal">0</span>
+    </div>
+    <div class="buttons">
+      <button class="btn-reset" onclick="resetGame()">↻ Начать заново</button>
+    </div>
+  </div>
+
+  <!-- Игровое поле -->
+  <div class="game-field" id="gameField">
+    <div class="cards-area" id="cardsArea"></div>
+
+    <div class="baskets-row">
+      <div class="basket basket-left" id="zone1" data-zone="checked">
+        <div class="basket-label">✓ Проверяемые</div>
+      </div>
+      <div class="basket basket-right" id="zone2" data-zone="unchecked">
+        <div class="basket-label">✗ Непроверяемые</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Финальный оверлей -->
+<div class="overlay" id="overlay">
+  <div class="result-box" id="resultBox"></div>
+</div>
+
+<script>
+const cardsData = [
+  { word: 'в_да',     correct: 'checked',   check: 'вóды' },
+  { word: 'л_сной',   correct: 'checked',   check: 'лес' },
+  { word: 'гр_бы',    correct: 'checked',   check: 'гриб' },
+  { word: 'з_ма',     correct: 'checked',   check: 'зимний' },
+  { word: 'тр_ва',    correct: 'checked',   check: 'травы' },
+  { word: 'гн_здо',   correct: 'checked',   check: 'гнёзда' },
+  { word: 'ст_на',    correct: 'checked',   check: 'стены' },
+  { word: 'м_ряк',    correct: 'checked',   check: 'море' },
+  { word: 'с_бака',   correct: 'unchecked', check: '' },
+  { word: 'к_рова',   correct: 'unchecked', check: '' },
+  { word: 'м_локо',   correct: 'unchecked', check: '' },
+  { word: 'к_рандаш', correct: 'unchecked', check: '' },
+  { word: 'т_релка',  correct: 'unchecked', check: '' },
+  { word: 'ул_ца',    correct: 'unchecked', check: '' },
+  { word: 'гор_д',    correct: 'unchecked', check: '' }
+];
+
+let correctCount = 0;
+let errorCount = 0;
+let errorLog = [];          // { word, attempted, correct, checkWord }
+let successLog = [];        // { word }
+let remainingCards = 0;
+let selectedCard = null;
+let isAnimating = false;
+
+/* -------- Утилиты -------- */
+function shuffle(a) {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+
+function randPos() {
+  return {
+    left: 5 + Math.random() * 70,   // % внутри cardsArea
+    top: 5 + Math.random() * 65
+  };
+}
+
+/* -------- Создание карточки -------- */
+function makeCard(data, id) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.textContent = data.word;
+  el.draggable = true;
+  el.dataset.id = id;
+  el.dataset.correct = data.correct;
+  el.dataset.check = data.check;
+
+  const pos = randPos();
+  el.style.left = pos.left + '%';
+  el.style.top  = pos.top + '%';
+  el.style.transform = `rotate(${(Math.random()*16 - 8).toFixed(1)}deg)`;
+
+  el.addEventListener('dragstart', onDragStart);
+  el.addEventListener('dragend', onDragEnd);
+  el.addEventListener('click', onCardClick);
+  return el;
+}
+
+/* -------- Drag & Drop -------- */
+function onDragStart(e) {
+  if (isAnimating) { e.preventDefault(); return; }
+  this.classList.add('dragging');
+  e.dataTransfer.setData('text/plain', this.dataset.id);
+  e.dataTransfer.effectAllowed = 'move';
+}
+function onDragEnd() { this.classList.remove('dragging'); }
+
+function onCardClick(e) {
+  if (isAnimating) return;
+  if (selectedCard === this) {
+    this.classList.remove('selected');
+    selectedCard = null;
+  } else {
+    if (selectedCard) selectedCard.classList.remove('selected');
+    this.classList.add('selected');
+    selectedCard = this;
+  }
+}
+
+/* -------- Зоны (корзины) -------- */
+function setupBaskets() {
+  ['zone1','zone2'].forEach(id => {
+    const b = document.getElementById(id);
+
+    b.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect='move'; b.classList.add('drag-over'); });
+    b.addEventListener('dragleave', () => b.classList.remove('drag-over'));
+
+    b.addEventListener('drop', e => {
+      e.preventDefault();
+      b.classList.remove('drag-over');
+      if (isAnimating) return;
+      const el = document.querySelector(`.card[data-id="${e.dataTransfer.getData('text/plain')}"]`);
+      if (el) tryDrop(el, b.dataset.zone);
+    });
+
+    b.addEventListener('click', () => {
+      if (isAnimating || !selectedCard) return;
+      tryDrop(selectedCard, b.dataset.zone);
+      selectedCard = null;
+    });
+  });
+}
+
+/* -------- Попытка положить в корзину -------- */
+function tryDrop(card, zone) {
+  isAnimating = true;
+  const isRight = card.dataset.correct === zone;
+
+  if (isRight) {
+    // ✅ Правильно — исчезает
+    correctCount++;
+    successLog.push({ word: card.dataset.id });
+    document.getElementById('scoreVal').textContent = correctCount;
+    card.classList.add('vanish');
+    card.addEventListener('animationend', () => {
+      card.remove();
+      remainingCards--;
+      isAnimating = false;
+      if (remainingCards === 0) showFinal();
+    }, { once: true });
+  } else {
+    // ❌ Неправильно — выкидывает обратно
+    errorCount++;
+    document.getElementById('errorsVal').textContent = errorCount;
+    errorLog.push({
+      word: card.textContent,
+      attempted: zone === 'checked' ? 'Проверяемые' : 'Непроверяемые',
+      correct: card.dataset.correct === 'checked' ? 'Проверяемые' : 'Непроверяемые',
+      checkWord: card.dataset.check
+    });
+
+    // Возвращаем в cardsArea
+    const area = document.getElementById('cardsArea');
+    card.style.position = 'absolute';
+    const pos = randPos();
+    card.style.left = pos.left + '%';
+    card.style.top  = pos.top + '%';
+    card.style.transform = `rotate(${(Math.random()*16-8).toFixed(1)}deg)`;
+    area.appendChild(card);
+
+    card.classList.add('rejected');
+    card.addEventListener('animationend', () => {
+      card.classList.remove('rejected');
+      isAnimating = false;
+    }, { once: true });
+  }
+}
+
+/* -------- Финальная статистика -------- */
+function showFinal() {
+  const box = document.getElementById('resultBox');
+  let emoji, msg;
+  if (errorCount === 0)      { emoji = '🏆'; msg = 'Безупречно! Ни одной ошибки!'; }
+  else if (errorCount <= 3)  { emoji = '🌟'; msg = 'Отличный результат!'; }
+  else if (errorCount <= 6)  { emoji = '👍'; msg = 'Хорошо, но есть над чем поработать!'; }
+  else                       { emoji = '📚'; msg = 'Нужно повторить правило!'; }
+
+  // Таблица
+  let rows = '';
+  // Успешные с первого раза
+  const allWords = shuffle(cardsData);
+  // Сначала ошибки
+  errorLog.forEach(e => {
+    const checkStr = e.checkWord ? `(${e.checkWord})` : '(словарное)';
+    rows += `<tr class="err">
+      <td><strong>${e.word}</strong></td>
+      <td><span class="badge badge-fail">${e.attempted}</span></td>
+      <td>${e.correct} ${checkStr}</td>
+    </tr>`;
+  });
+
+  let tableHTML = '';
+  if (errorLog.length > 0) {
+    tableHTML = `
+      <p style="margin-top:16px;text-align:left;font-weight:bold;color:#c0392b;">Слова, в которых были ошибки:</p>
+      <table class="stats-table">
+        <tr><th>Слово</th><th>Попытка</th><th>Правильный ответ</th></tr>
+        ${rows}
+      </table>`;
+  }
+
+  box.innerHTML = `
+    <div class="emoji">${emoji}</div>
+    <h2>${msg}</h2>
+    <p>✅ Верно с первого раза: <strong>${correctCount - errorLog.length}</strong> из <strong>15</strong></p>
+    <p>❌ Всего ошибок: <strong>${errorCount}</strong></p>
+    ${tableHTML}
+    <div class="explanation">
+      <strong>💡 Правило:</strong><br>
+      • <strong>Проверяемые</strong> безударные гласные — можно подобрать проверочное слово, чтобы ударение падало на эту гласную.<br>
+      • <strong>Непроверяемые</strong> безударные гласные — словарные слова, написание которых нужно запомнить.
+    </div>
+    <button class="btn-play-again" onclick="resetGame()">🔄 Играть заново</button>
+  `;
+  document.getElementById('overlay').classList.add('show');
+}
+
+/* -------- Сброс -------- */
+function resetGame() {
+  document.getElementById('overlay').classList.remove('show');
+  correctCount = 0; errorCount = 0;
+  errorLog = []; successLog = [];
+  remainingCards = cardsData.length;
+  selectedCard = null; isAnimating = false;
+  document.getElementById('scoreVal').textContent = 0;
+  document.getElementById('errorsVal').textContent = 0;
+
+  const area = document.getElementById('cardsArea');
+  area.innerHTML = '';
+  const shuffled = shuffle(cardsData);
+  shuffled.forEach((d, i) => area.appendChild(makeCard(d, i)));
+}
+
+/* -------- Старт -------- */
+window.addEventListener('DOMContentLoaded', () => {
+  remainingCards = cardsData.length;
+  setupBaskets();
+  resetGame();
+});
+</script>
+</body>
+</html>
